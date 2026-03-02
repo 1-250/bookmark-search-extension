@@ -2,8 +2,16 @@
 import { useBookmarks } from "./composables/bookmarks";
 import BookmarkIcon from "./components/BookmarkIcon.vue";
 
-const { bookmarks, filteredIndices, searchQuery, loadBookmarks } =
-    useBookmarks();
+const {
+    bookmarks,
+    filteredIndices,
+    loadBookmarks,
+    moveDown,
+    moveUp,
+    searchQuery,
+    selectedId,
+    selectedIndex,
+} = useBookmarks();
 
 const isOpen = ref(false);
 
@@ -16,14 +24,26 @@ function messageListener(message: any) {
 onMounted(async () => {
     await loadBookmarks();
     browser.runtime.onMessage.addListener(messageListener);
-
-    // 1
-    // initNavigation(bookmarks);
 });
 
 onUnmounted(() => {
     browser.runtime.onMessage.removeListener(messageListener);
 });
+
+function onKeydown(event: KeyboardEvent) {
+    const key = event.key;
+    if (key === "ArrowUp" || (event.ctrlKey && key === "k")) {
+        event.preventDefault();
+        moveUp();
+        return;
+    }
+
+    if (key === "ArrowDown" || (event.ctrlKey && key === "j")) {
+        event.preventDefault();
+        moveDown();
+        return;
+    }
+}
 
 function getDomain(url: string = "") {
     try {
@@ -34,18 +54,15 @@ function getDomain(url: string = "") {
 }
 
 const rowHeight = 36;
-// const height = 400;
-const scrollTop = ref(0);
-// const visibleCount = Math.ceil(height / rowHeight) + 5; // จำนวนที่แสดง
-// const startIndex = computed(() => Math.floor(scrollTop.value / rowHeight));
-// const endIndex = computed(() =>
-//     Math.min(startIndex.value + visibleCount, store.length),
-// );
+const styleHeight = computed(() => filteredIndices.value.length * rowHeight);
+const resultsRef = ref<HTMLElement | null>(null);
 
-function onScroll(e: Event) {
-    scrollTop.value = (e.target as HTMLElement).scrollTop;
-    console.log(scrollTop.value);
-}
+watch(selectedIndex, () => {
+    resultsRef.value?.scrollTo({
+        top: selectedIndex.value * rowHeight,
+        behavior: "smooth",
+    });
+});
 </script>
 
 <template>
@@ -63,26 +80,32 @@ function onScroll(e: Event) {
                         type="text"
                         placeholder="Type a search"
                         spellcheck="true"
-                        class="command-pallette__search" />
+                        class="command-pallette__search"
+                        @keydown="onKeydown" />
                 </div>
 
                 <!-- Result -->
                 <div
                     v-if="filteredIndices.length"
                     class="command-palette__results"
-                    @scroll="onScroll">
+                    ref="resultsRef">
                     <div class="command-group">
                         <!-- <div class="command-group__title">
                             <span class="title__text"></span>
                         </div> -->
 
-                        <ul class="command-list">
+                        <ul
+                            class="command-list"
+                            :style="{ height: styleHeight + 'px' }">
                             <!-- Item -->
                             <li
                                 tabindex="0"
                                 class="command-item"
-                                v-for="i in filteredIndices"
-                                :key="bookmarks[i].id">
+                                v-for="(i, j) in filteredIndices"
+                                :key="j"
+                                :class="{
+                                    selected: selectedId === bookmarks[i].id,
+                                }">
                                 <div class="command-item__content">
                                     <img
                                         class="command-item__icon"
@@ -246,13 +269,14 @@ ul {
         flex-shrink: 0;
         gap: 0.375rem;
 
-        &:hover {
+        &:focus-visible {
             background-color: var(--bg-3);
+            outline: none;
         }
 
-        &:focus-visible {
-            border: 1px solid var(--border);
-            outline: none;
+        &.selected,
+        &:hover {
+            background-color: var(--bg-4);
         }
     }
 
