@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import BookmarkIcon from "./BookmarkIcon.vue";
+import { useBookmarks } from "./composables/bookmarks";
+import BookmarkIcon from "./components/BookmarkIcon.vue";
+
+const { bookmarks, filteredIndices, searchQuery, loadBookmarks } =
+    useBookmarks();
 
 const isOpen = ref(false);
 
@@ -9,15 +13,19 @@ function messageListener(message: any) {
     }
 }
 
-onMounted(() => {
+onMounted(async () => {
+    await loadBookmarks();
     browser.runtime.onMessage.addListener(messageListener);
+
+    // 1
+    // initNavigation(bookmarks);
 });
 
 onUnmounted(() => {
     browser.runtime.onMessage.removeListener(messageListener);
 });
 
-function getDomain(url: string) {
+function getDomain(url: string = "") {
     try {
         return new URL(url).hostname;
     } catch {
@@ -25,12 +33,19 @@ function getDomain(url: string) {
     }
 }
 
-const bookmarks = new Array(100).fill({
-    title: "Chrome for Developers",
-    url: "https://developer.chrome.com/",
-    favicon:
-        "https://www.google.com/s2/favicons?domain=https://developer.chrome.com/&sz=32",
-});
+const rowHeight = 36;
+// const height = 400;
+const scrollTop = ref(0);
+// const visibleCount = Math.ceil(height / rowHeight) + 5; // จำนวนที่แสดง
+// const startIndex = computed(() => Math.floor(scrollTop.value / rowHeight));
+// const endIndex = computed(() =>
+//     Math.min(startIndex.value + visibleCount, store.length),
+// );
+
+function onScroll(e: Event) {
+    scrollTop.value = (e.target as HTMLElement).scrollTop;
+    console.log(scrollTop.value);
+}
 </script>
 
 <template>
@@ -44,13 +59,18 @@ const bookmarks = new Array(100).fill({
                 <!-- Search -->
                 <div class="command-pallette__input">
                     <input
+                        v-model="searchQuery"
                         type="text"
                         placeholder="Type a search"
+                        spellcheck="true"
                         class="command-pallette__search" />
                 </div>
 
                 <!-- Result -->
-                <div class="command-palette__results">
+                <div
+                    v-if="filteredIndices.length"
+                    class="command-palette__results"
+                    @scroll="onScroll">
                     <div class="command-group">
                         <!-- <div class="command-group__title">
                             <span class="title__text"></span>
@@ -59,43 +79,46 @@ const bookmarks = new Array(100).fill({
                         <ul class="command-list">
                             <!-- Item -->
                             <li
+                                tabindex="0"
                                 class="command-item"
-                                v-for="bookmark in bookmarks">
+                                v-for="i in filteredIndices"
+                                :key="bookmarks[i].id">
                                 <div class="command-item__content">
                                     <img
                                         class="command-item__icon"
-                                        :src="bookmark.favicon" />
+                                        :src="`https://www.google.com/s2/favicons?domain=${getDomain(bookmarks[i].url)}&sz=32`"
+                                        @error="
+                                            (
+                                                $event.target as HTMLImageElement
+                                            ).style.display = 'none'
+                                        " />
 
                                     <span class="command-item__title">
-                                        {{ bookmark.title }}
+                                        {{ bookmarks[i].title }}
                                     </span>
 
                                     <span class="command-item__domain">
-                                        {{ getDomain(bookmark.url) }}
+                                        {{ getDomain(bookmarks[i].url) }}
                                     </span>
                                 </div>
                             </li>
 
-                            <li class="command-item">
+                            <!-- Structure -->
+                            <!-- <li class="command-item">
                                 <div class="command-item__icon"></div>
-
                                 <div class="command-item__content">
-                                    <div class="command-item__title">
-                                        Item title
-                                    </div>
-
-                                    <div class="command-item__description">
-                                        Item Description
-                                    </div>
+                                    <div class="command-item__title"></div>
+                                    <div class="command-item__description"></div>
                                 </div>
-
-                                <!-- <div class="command-item__shortcut"></div> -->
-                            </li>
+                                <div class="command-item__shortcut"></div>
+                                <div class="command-item__date">Feb 26</div>
+                            </li> -->
                         </ul>
                     </div>
                 </div>
 
                 <div
+                    v-else
                     class="command-palette__results command-palette__results--empty">
                     <div class="command-palette__empty">
                         <BookmarkIcon />
@@ -112,7 +135,7 @@ const bookmarks = new Array(100).fill({
                 <!-- Footer -->
                 <div class="command-palette__footer">
                     <div class="command-palette__count">
-                        <span>999 results</span>
+                        <span>{{ filteredIndices.length }} results</span>
                     </div>
 
                     <div class="command-palette__keys">
@@ -217,9 +240,19 @@ ul {
     .command-item {
         padding-inline: 1rem; /* คืนค่า padding จากที่อิง */
         padding-block: 0.5rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 0.375rem;
 
         &:hover {
             background-color: var(--bg-3);
+        }
+
+        &:focus-visible {
+            border: 1px solid var(--border);
+            outline: none;
         }
     }
 
@@ -227,6 +260,7 @@ ul {
         display: flex;
         gap: 0.5rem;
         align-items: center;
+        min-width: 0; /* ปกกันไม่ให้ text ล้นเกิน */
 
         .command-item__icon {
             object-fit: contain;
@@ -235,8 +269,7 @@ ul {
             height: 20px;
         }
 
-        .command-item__title,
-        .command-item__domain {
+        .command-item__title {
             text-overflow: ellipsis;
             white-space: nowrap;
             overflow: hidden;
