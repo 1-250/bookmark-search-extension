@@ -1,10 +1,9 @@
 import { ContentScriptContext } from "#imports";
 import { createApp } from "vue";
-import "./style.css";
 import App from "./App.vue";
 
 export default defineContentScript({
-    matches: ["https://wxt.dev/*"],
+    matches: ["<all_urls>"],
     cssInjectionMode: "ui",
     runAt: "document_end",
     async main(ctx) {
@@ -19,12 +18,11 @@ export default defineContentScript({
 });
 
 function defineApp(ctx: ContentScriptContext) {
-    // return createShadowRootUi(ctx, {
-    return createIntegratedUi(ctx, {
-        // name: "vue-bookmark-app",
+    return createShadowRootUi(ctx, {
+        name: "vue-bookmark-app",
         position: "inline",
         anchor: "body",
-        // isolateEvents: true,
+        isolateEvents: true,
         onMount(container) {
             const app = createApp(App);
             app.mount(container);

@@ -14,10 +14,17 @@ const {
 } = useBookmarks();
 
 const isOpen = ref(false);
+const searchRef = ref<HTMLElement | null>(null);
 
 function messageListener(message: any) {
     if (message.type === "open-bookmark") {
         isOpen.value = true;
+
+        // focus the input, will slow down a bit
+        // after app open
+        window.setTimeout(() => {
+            searchRef.value?.focus();
+        }, 100);
     }
 }
 
@@ -30,19 +37,41 @@ onUnmounted(() => {
     browser.runtime.onMessage.removeListener(messageListener);
 });
 
+function sendMessage(url: string) {
+    browser.runtime.sendMessage({ type: "create-tab", data: url });
+    isOpen.value = false;
+}
+
 function onKeydown(event: KeyboardEvent) {
-    const key = event.key;
-    if (key === "ArrowUp" || (event.ctrlKey && key === "k")) {
-        event.preventDefault();
-        moveUp();
-        return;
+    switch (event.key) {
+        case "Escape": {
+            event.preventDefault();
+            isOpen.value = false;
+            break;
+        }
+        case event.ctrlKey && "k":
+        case "ArrowUp": {
+            event.preventDefault();
+            moveUp();
+            break;
+        }
+        case event.ctrlKey && "j":
+        case "ArrowDown": {
+            event.preventDefault();
+            moveDown();
+            break;
+        }
+        case "Enter": {
+            if (selectedIndex.value > -1) {
+                const index = filteredIndices.value[selectedIndex.value];
+                const bookmark = bookmarks.value[index];
+                sendMessage(bookmark.url as string);
+            }
+            break;
+        }
     }
 
-    if (key === "ArrowDown" || (event.ctrlKey && key === "j")) {
-        event.preventDefault();
-        moveDown();
-        return;
-    }
+    return;
 }
 
 function getDomain(url: string = "") {
@@ -53,7 +82,7 @@ function getDomain(url: string = "") {
     }
 }
 
-const rowHeight = 36;
+const rowHeight = 40;
 const styleHeight = computed(() => filteredIndices.value.length * rowHeight);
 const resultsRef = ref<HTMLElement | null>(null);
 
@@ -67,11 +96,11 @@ watch(selectedIndex, () => {
 
 <template>
     <!-- ไว้ capture keyboard แยกจาก document -->
-    <div class="app-extension">
+    <div class="app-extension" v-if="isOpen">
         <div class="app-extension__backdrop"></div>
 
         <!-- Content -->
-        <div class="app-extension__content">
+        <div class="app-extension__content" @click="isOpen = false">
             <div class="command-palette">
                 <!-- Search -->
                 <div class="command-pallette__input">
@@ -81,6 +110,7 @@ watch(selectedIndex, () => {
                         placeholder="Type a search"
                         spellcheck="true"
                         class="command-pallette__search"
+                        ref="searchRef"
                         @keydown="onKeydown" />
                 </div>
 
@@ -105,7 +135,10 @@ watch(selectedIndex, () => {
                                 :key="j"
                                 :class="{
                                     selected: selectedId === bookmarks[i].id,
-                                }">
+                                }"
+                                @click="
+                                    sendMessage(bookmarks[i].url as string)
+                                ">
                                 <div class="command-item__content">
                                     <img
                                         class="command-item__icon"
@@ -134,7 +167,7 @@ watch(selectedIndex, () => {
                                     <div class="command-item__description"></div>
                                 </div>
                                 <div class="command-item__shortcut"></div>
-                                <div class="command-item__date">Feb 26</div>
+                                <div class="command-item__date">Feb 29</div>
                             </li> -->
                         </ul>
                     </div>
@@ -178,6 +211,8 @@ watch(selectedIndex, () => {
 
 <style>
 :root {
+    color-scheme: dark;
+
     --bg: #000;
     --bg-1: #0a0a0a;
     --bg-2: #0f0f0f;
@@ -188,8 +223,6 @@ watch(selectedIndex, () => {
     --text: #f0f0f0;
     --text-1: #888;
     --text-2: #444;
-
-    --transition-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 *,
@@ -200,11 +233,30 @@ watch(selectedIndex, () => {
     font-weight: normal;
 }
 
-/* remove after dev, change it to wrapper */
 body {
-    color-scheme: dark;
-    background: #333;
-    color: #fff;
+    transition:
+        color 0.5s,
+        background-color 0.5s;
+    line-height: 1.6;
+    font-family:
+        Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Roboto,
+        Oxygen,
+        Ubuntu,
+        Cantarell,
+        "Fira Sans",
+        "Droid Sans",
+        "Helvetica Neue",
+        sans-serif;
+    font-size: 15px;
+    background: var(--bg);
+    color: var(--text);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 input {
@@ -212,11 +264,34 @@ input {
     border: 0 solid;
     outline: none;
     appearance: none;
+    color: inherit;
 }
 
 ul {
     list-style-type: none;
     padding-inline-start: 0;
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-1);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--bg-3);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--bg-4);
+}
+
+.app-extension__content {
+    z-index: 999999;
 }
 
 .app-extension__backdrop,
@@ -227,7 +302,7 @@ ul {
 
 /* content กว้างเต็มจอ ขยับด้วย padding */
 .app-extension__content {
-    width: 100vw;
+    /* width: 100vw; */
     padding: 5rem;
     overflow-y: auto;
 }
@@ -268,6 +343,7 @@ ul {
         align-items: center;
         flex-shrink: 0;
         gap: 0.375rem;
+        cursor: pointer;
 
         &:focus-visible {
             background-color: var(--bg-3);
