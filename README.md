@@ -1,7 +1,5 @@
-# WXT + Vue 3
+# Bookmark Search Extension
 
-This template should help get you started developing with Vue 3 in WXT.
+![Cover](preview.png)
 
-## Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar).
+This project is a Chrome extension. It helps users search their bookmarks quickly. Users can type a word to find a bookmark. The extension shows a list of results. Users can choose one result and open it. It is simple and fast. It helps people save time when they use the browser.

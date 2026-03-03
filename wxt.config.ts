@@ -4,7 +4,7 @@ import { defineConfig } from "wxt";
 export default defineConfig({
     modules: ["@wxt-dev/module-vue"],
     manifest: {
-        name: "Bookmark Vault",
+        name: "Bookmark Search Extension",
         permissions: ["bookmarks", "tabs"],
         commands: {
             "open-bookmark": {
