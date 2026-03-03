@@ -23,6 +23,7 @@ function defineApp(ctx: ContentScriptContext) {
         position: "inline",
         anchor: "body",
         isolateEvents: true,
+        inheritStyles: false,
         onMount(container) {
             const app = createApp(App);
             app.mount(container);

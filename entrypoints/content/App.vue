@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { useBookmarks } from "./composables/bookmarks";
 import BookmarkIcon from "./components/BookmarkIcon.vue";
+import Test from "./Test.vue";
 
 const {
     bookmarks,
@@ -14,11 +15,13 @@ const {
 } = useBookmarks();
 
 const isOpen = ref(false);
-const searchRef = ref<HTMLElement | null>(null);
+const searchRef = useTemplateRef("searchRef");
+
+const open = ref(false);
 
 function messageListener(message: any) {
     if (message.type === "open-bookmark") {
-        isOpen.value = true;
+        open.value = true;
 
         // focus the input, will slow down a bit
         // after app open
@@ -39,14 +42,14 @@ onUnmounted(() => {
 
 function sendMessage(url: string) {
     browser.runtime.sendMessage({ type: "create-tab", data: url });
-    isOpen.value = false;
+    open.value = false;
 }
 
 function onKeydown(event: KeyboardEvent) {
     switch (event.key) {
         case "Escape": {
             event.preventDefault();
-            isOpen.value = false;
+            open.value = false;
             break;
         }
         case event.ctrlKey && "k":
@@ -84,7 +87,7 @@ function getDomain(url: string = "") {
 
 const rowHeight = 40;
 const styleHeight = computed(() => filteredIndices.value.length * rowHeight);
-const resultsRef = ref<HTMLElement | null>(null);
+const resultsRef = useTemplateRef("resultsRef");
 
 watch(selectedIndex, () => {
     resultsRef.value?.scrollTo({
@@ -95,72 +98,81 @@ watch(selectedIndex, () => {
 </script>
 
 <template>
-    <!-- ไว้ capture keyboard แยกจาก document -->
-    <div class="app-extension" v-if="isOpen">
-        <div class="app-extension__backdrop"></div>
+    <Transition name="app">
+        <!-- ไว้ capture keyboard แยกจาก document -->
+        <div class="app-extension" v-if="open">
+            <div
+                class="app-extension__backdrop"
+                @click.self="open = false"></div>
 
-        <!-- Content -->
-        <div class="app-extension__content" @click="isOpen = false">
-            <div class="command-palette">
-                <!-- Search -->
-                <div class="command-pallette__input">
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Type a search"
-                        spellcheck="true"
-                        class="command-pallette__search"
-                        ref="searchRef"
-                        @keydown="onKeydown" />
-                </div>
+            <!-- Content -->
+            <div class="app-extension__content">
+                <div class="app-extension__command">
+                    <div class="command-palette">
+                        <!-- Search -->
+                        <div class="command-palette__input">
+                            <input
+                                v-model="searchQuery"
+                                type="text"
+                                placeholder="Type a search"
+                                spellcheck="true"
+                                class="command-palette__search"
+                                ref="searchRef"
+                                @keydown="onKeydown" />
+                        </div>
 
-                <!-- Result -->
-                <div
-                    v-if="filteredIndices.length"
-                    class="command-palette__results"
-                    ref="resultsRef">
-                    <div class="command-group">
-                        <!-- <div class="command-group__title">
+                        <!-- Result -->
+                        <div
+                            v-if="filteredIndices.length"
+                            class="command-palette__results"
+                            ref="resultsRef">
+                            <div class="command-group">
+                                <!-- <div class="command-group__title">
                             <span class="title__text"></span>
                         </div> -->
 
-                        <ul
-                            class="command-list"
-                            :style="{ height: styleHeight + 'px' }">
-                            <!-- Item -->
-                            <li
-                                tabindex="0"
-                                class="command-item"
-                                v-for="(i, j) in filteredIndices"
-                                :key="j"
-                                :class="{
-                                    selected: selectedId === bookmarks[i].id,
-                                }"
-                                @click="
-                                    sendMessage(bookmarks[i].url as string)
-                                ">
-                                <div class="command-item__content">
-                                    <img
-                                        class="command-item__icon"
-                                        :src="`https://www.google.com/s2/favicons?domain=${getDomain(bookmarks[i].url)}&sz=32`"
-                                        @error="
-                                            (
-                                                $event.target as HTMLImageElement
-                                            ).style.display = 'none'
-                                        " />
+                                <ul
+                                    class="command-list"
+                                    :style="{ height: styleHeight + 'px' }">
+                                    <!-- Item -->
+                                    <li
+                                        tabindex="0"
+                                        class="command-item"
+                                        v-for="(i, j) in filteredIndices"
+                                        :key="j"
+                                        :class="{
+                                            selected:
+                                                selectedId === bookmarks[i].id,
+                                        }"
+                                        @click="
+                                            sendMessage(
+                                                bookmarks[i].url as string,
+                                            )
+                                        ">
+                                        <div class="command-item__content">
+                                            <img
+                                                class="command-item__icon"
+                                                :src="`https://www.google.com/s2/favicons?domain=${getDomain(bookmarks[i].url)}&sz=32`"
+                                                @error="
+                                                    (
+                                                        $event.target as HTMLImageElement
+                                                    ).style.display = 'none'
+                                                " />
 
-                                    <span class="command-item__title">
-                                        {{ bookmarks[i].title }}
-                                    </span>
+                                            <span class="command-item__title">
+                                                {{ bookmarks[i].title }}
+                                            </span>
 
-                                    <span class="command-item__domain">
-                                        {{ getDomain(bookmarks[i].url) }}
-                                    </span>
-                                </div>
-                            </li>
+                                            <span class="command-item__domain">
+                                                {{
+                                                    getDomain(bookmarks[i].url)
+                                                }}
+                                            </span>
+                                        </div>
+                                    </li>
 
-                            <!-- Structure -->
-                            <!-- <li class="command-item">
+                                    <!-- Structure -->
+                                    <!-- <li class="command-item">
                                 <div class="command-item__icon"></div>
                                 <div class="command-item__content">
                                     <div class="command-item__title"></div>
@@ -169,44 +181,48 @@ watch(selectedIndex, () => {
                                 <div class="command-item__shortcut"></div>
                                 <div class="command-item__date">Feb 29</div>
                             </li> -->
-                        </ul>
-                    </div>
-                </div>
+                                </ul>
+                            </div>
+                        </div>
 
-                <div
-                    v-else
-                    class="command-palette__results command-palette__results--empty">
-                    <div class="command-palette__empty">
-                        <BookmarkIcon />
-                        <p class="command-palette__empty-title">
-                            No bookmarks found
-                        </p>
-                        <p class="command-palette__empty-description">
-                            No bookmarks match your search. Try a different
-                            keyword.
-                        </p>
-                    </div>
-                </div>
+                        <div
+                            v-else
+                            class="command-palette__results command-palette__results--empty">
+                            <div class="command-palette__empty">
+                                <BookmarkIcon />
+                                <p class="command-palette__empty-title">
+                                    No bookmarks found
+                                </p>
+                                <p class="command-palette__empty-description">
+                                    No bookmarks match your search. Try a
+                                    different keyword.
+                                </p>
+                            </div>
+                        </div>
 
-                <!-- Footer -->
-                <div class="command-palette__footer">
-                    <div class="command-palette__count">
-                        <span>{{ filteredIndices.length }} results</span>
-                    </div>
+                        <!-- Footer -->
+                        <div class="command-palette__footer">
+                            <div class="command-palette__count">
+                                <span
+                                    >{{ filteredIndices.length }} results</span
+                                >
+                            </div>
 
-                    <div class="command-palette__keys">
-                        <kbd>↑</kbd>
-                        <kbd>↓</kbd>
-                        <kbd>Ctrl + k</kbd>
-                        <kbd>Ctrl + j</kbd>
-                        <span>to navigate</span>
-                        <kbd>↩</kbd>
-                        <span>to select</span>
+                            <div class="command-palette__keys">
+                                <kbd>↑</kbd>
+                                <kbd>↓</kbd>
+                                <kbd>Ctrl + k</kbd>
+                                <kbd>Ctrl + j</kbd>
+                                <span>to navigate</span>
+                                <kbd>↩</kbd>
+                                <span>to select</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    </Transition>
 </template>
 
 <style>
@@ -290,19 +306,19 @@ ul {
     background: var(--bg-4);
 }
 
-.app-extension__content {
-    z-index: 999999;
-}
-
 .app-extension__backdrop,
 .app-extension__content {
     position: fixed;
     inset: 0;
 }
 
+.app-extension__backdrop {
+    background-color: #00000080;
+}
+
 /* content กว้างเต็มจอ ขยับด้วย padding */
 .app-extension__content {
-    /* width: 100vw; */
+    width: 100dvw;
     padding: 5rem;
     overflow-y: auto;
 }
@@ -310,21 +326,18 @@ ul {
 .command-palette {
     background: var(--bg);
     max-width: 36rem;
-
     margin-inline: auto;
-
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
     border-radius: 0.75rem;
     outline: 1px solid var(--border);
     outline-offset: -1px;
     overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
 }
 
-.command-pallette__input {
+.command-palette__input {
     border-bottom: 1px solid var(--border);
 
-    .command-pallette__search {
+    .command-palette__search {
         height: 3rem;
         padding-inline: 1rem;
         width: 100%;
@@ -386,11 +399,9 @@ ul {
     max-height: 20rem; /* 20 บรรทัด */
     padding: 1rem;
     padding-bottom: 0.5rem;
-
     /* padding เวลา scroll ให้ element อยู่ใน viewport ไม่ชิดขอบเกินไป  */
     scroll-padding-block: 2.5rem;
     scroll-padding-bottom: 0.5rem;
-
     overflow-y: auto;
 }
 
@@ -435,6 +446,53 @@ ul {
         border: 1px solid var(--border-1);
         border-radius: 0.25rem;
         background-color: var(--bg-4);
+    }
+}
+
+/* animation */
+.app-extension__backdrop {
+    transition-property: opacity;
+}
+.app-extension__command {
+    transition-property: all;
+}
+/* entire doing phase */
+.app-enter-active {
+    .app-extension__backdrop,
+    .app-extension__command {
+        transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+        transition-duration: 0.3s;
+    }
+}
+.app-leave-active {
+    .app-extension__backdrop,
+    .app-extension__command {
+        transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+        transition-duration: 0.2s;
+    }
+}
+/* state */
+.app-enter-from,
+.app-leave-to {
+    .app-extension__backdrop,
+    .app-extension__command {
+        opacity: 0;
+    }
+
+    .app-extension__command {
+        transform: scale(95%, 95%);
+    }
+}
+
+.app-extension {
+    z-index: 999999;
+
+    .app-extension__content {
+        z-index: 99999;
+    }
+
+    .app-extension__backdrop {
+        z-index: 99998;
     }
 }
 </style>
