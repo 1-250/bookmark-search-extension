@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import { useBookmarks } from "./composables/bookmarks";
 import BookmarkIcon from "./components/BookmarkIcon.vue";
-import Test from "./Test.vue";
 
 const {
     bookmarks,
@@ -14,9 +13,7 @@ const {
     selectedIndex,
 } = useBookmarks();
 
-const isOpen = ref(false);
 const searchRef = useTemplateRef("searchRef");
-
 const open = ref(false);
 
 function messageListener(message: any) {
@@ -318,9 +315,10 @@ ul {
 
 /* content กว้างเต็มจอ ขยับด้วย padding */
 .app-extension__content {
-    width: 100dvw;
-    padding: 5rem;
-    overflow-y: auto;
+    width: fit-content;
+    height: fit-content;
+    margin-inline: auto;
+    transform: translateY(5rem);
 }
 
 .command-palette {
